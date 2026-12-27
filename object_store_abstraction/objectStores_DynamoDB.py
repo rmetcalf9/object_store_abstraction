@@ -122,24 +122,23 @@ class ConnectionContext(ObjectStoreConnectionContext):
         raise TriedToDeleteMissingObjectException
 
 
-  #Return value is objectDICT, ObjectVersion, creationDate, lastUpdateDate
-  #Return None, None, None, None if object isn't in store
+  # Return objectDICT, objectVersion, creationDate, lastUpdateDate, objectKey.
+  # A missing table or item yields five None values.
   def _getObjectJSON(self, objectType, objectKey):
     partition_key = make_partition_key(objectType, objectKey)
 
     table = self.objectStore.getTable(objectType)
 
-    response = None
     try:
       response = table.get_item(
           Key={
               'partition_key': partition_key
           }
       )
-    except botocoreexceptions.ResourceNotFoundException as e:
-      # if we get BEFORE any inserts the partition key will not exist
-      #  in this case the item isn't in the store
-      return None, None, None, None, None
+    except botocoreexceptions.ClientError as e:
+      if e.response.get('Error', {}).get('Code') != 'ResourceNotFoundException':
+        raise
+      response = {}
 
     if "Item" not in response:
       return None, None, None, None, None
